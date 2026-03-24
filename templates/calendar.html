@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Calendar</title>
+
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
+
+<style>
+body { background:#1e1e2f; color:white; }
+#calendar { max-width:900px; margin:40px auto; }
+</style>
+</head>
+
+<body>
+
+<h2 align="center">📅 Calendar</h2>
+<div id="calendar"></div>
+
+<script>
+const emp_id = {{ emp_id }};
+
+document.addEventListener('DOMContentLoaded', async ()=>{
+  let res=await fetch('/calendar_data/'+emp_id);
+  let events=await res.json();
+
+  let cal=new FullCalendar.Calendar(document.getElementById('calendar'),{
+    initialView:'dayGridMonth',
+    events:events,
+    eventClick:function(info){
+      if(info.event.title==="Holiday"){
+        alert("Holiday: "+(info.event.extendedProps.reason||"No reason"));
+      }
+    }
+  });
+
+  cal.render();
+});
+</script>
+
+</body>
+</html>

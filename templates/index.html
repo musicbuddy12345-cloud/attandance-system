@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Attendance</title>
+
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
+
+<style>
+body { background: linear-gradient(135deg,#1e1e2f,#2c2c54); color:white; font-family:Segoe UI; }
+.grid { display:flex; flex-wrap:wrap; justify-content:center; }
+.card {
+  width:220px; margin:15px; padding:20px;
+  border-radius:20px;
+  background:rgba(255,255,255,0.1);
+  backdrop-filter:blur(10px);
+  transition:0.3s;
+}
+.card:hover { transform:scale(1.05); }
+.present { border-left:5px solid #00ff88; }
+.late { border-left:5px solid orange; }
+.absent { border-left:5px solid red; }
+
+#toast {
+  position:fixed; bottom:20px; right:20px;
+  background:#00ff88; padding:10px;
+  border-radius:10px; display:none;
+}
+
+#adminPanel { display:none; margin:20px; }
+</style>
+</head>
+
+<body>
+
+<h1 align="center">🚀 Dashboard</h1>
+<div class="grid" id="grid"></div>
+
+<h2 align="center">🔐 Admin</h2>
+<input type="password" id="adminPass">
+<button onclick="unlock()">Unlock</button>
+
+<div id="adminPanel">
+
+<input id="name" placeholder="Engineer">
+<button onclick="addEmployee()">Add</button>
+
+<br><br>
+
+<input type="time" id="time">
+<button onclick="setTime()">Set Time</button>
+
+<br><br>
+
+<input type="date" id="hdate">
+<input id="reason" placeholder="Reason">
+<input type="password" id="pass">
+<button onclick="addHoliday()">Add Holiday</button>
+
+<h3>📅 Admin Calendar</h3>
+<div id="calendar"></div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+function toast(msg){
+  let t=document.getElementById("toast");
+  t.innerText=msg;
+  t.style.display="block";
+  setTimeout(()=>t.style.display="none",2000);
+}
+
+function unlock(){
+  if(document.getElementById("adminPass").value==="rgtadminpassword"){
+    document.getElementById("adminPanel").style.display="block";
+    loadAdminCalendar();
+  } else alert("Wrong password");
+}
+
+async function load(){
+  let res=await fetch('/employees');
+  let data=await res.json();
+
+  let grid=document.getElementById('grid');
+  grid.innerHTML="";
+
+  data.forEach(emp=>{
+    let status=emp[2]||"Absent";
+    let div=document.createElement('div');
+    div.className="card "+status.toLowerCase();
+
+    div.innerHTML=`
+      <h3>${emp[1]}</h3>
+      <p>${status}</p>
+      <button onclick="mark(${emp[0]});event.stopPropagation()">Mark</button>
+    `;
+
+    div.onclick=()=>location="/calendar/"+emp[0];
+
+    grid.appendChild(div);
+  });
+}
+
+async function mark(id){
+  let res=await fetch('/mark',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({emp_id:id})});
+  let d=await res.json();
+  toast(d.msg);
+  load();
+}
+
+async function addEmployee(){
+  let name=document.getElementById('name').value;
+  await fetch('/add_employee',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name})});
+  load();
+}
+
+async function setTime(){
+  let time=document.getElementById('time').value;
+  await fetch('/set_time',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({time})});
+  toast("Updated");
+}
+
+async function addHoliday(){
+  let date=document.getElementById('hdate').value;
+  let reason=document.getElementById('reason').value;
+  let password=document.getElementById('pass').value;
+
+  let res=await fetch('/holiday',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({date,reason,password})});
+  let d=await res.json();
+  toast(d.msg);
+}
+
+function loadAdminCalendar(){
+  let cal=new FullCalendar.Calendar(document.getElementById('calendar'),{
+    initialView:'dayGridMonth',
+    dateClick:async(info)=>{
+      let res=await fetch('/day_report/'+info.dateStr);
+      let d=await res.json();
+
+      if(d.holiday){
+        alert("Holiday: "+d.holiday);
+        return;
+      }
+
+      let msg="";
+      d.forEach(e=>msg+=e.name+" - "+e.status+"\\n");
+      alert(msg);
+    }
+  });
+  cal.render();
+}
+
+load();
+</script>
+
+</body>
+</html>
